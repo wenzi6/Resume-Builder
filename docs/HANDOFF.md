@@ -13,7 +13,7 @@
 
 - **启动**：`PYTHONPATH=. python app.py` → http://localhost:5000（Windows 已验证，仅绑 127.0.0.1）
 - **技术栈**：Python + Flask + 原生 ES Modules 前端（**无构建步骤**）+ SQLite + Chromium（PDF 渲染）+ PyMuPDF（PDF 补丁）
-- **当前状态**：**完整产品水准**。pytest **337 passed / 1 skipped**；前端 13 文件语法检查通过；视觉基线齐备
+- **当前状态**：**完整产品水准**。pytest **341 passed / 1 skipped**；前端 13 文件语法检查通过；视觉基线齐备
 - **GitHub**：https://github.com/wenzi6/Resume-Builder（HTTPS + Git Credential Manager，push 不弹窗）
 
 **核心能力**：PDF 对照导入（原格式保留）+ **原格式实时预览**、6 套模板、AI 五项能力（用户自带 Key）、对话改简历、多配置管理、数据安全三件套、运行日志、一键清空。
@@ -98,7 +98,8 @@ output/                          临时产物（gitignored）
 | 多配置管理 | AI 配置多套命名、自动保存、切换/新建/删除 |
 | 简历诊断 | 纯本地五维评分（基本信息/时间线/量化/要点质量/结构）+ 问题定位跳转，`services/diagnose.py` |
 | AI 求职信 | 按简历 + JD 生成，可编辑、复制、导出 Word/TXT，`llm.cover_letter` + `export/cover-letter` |
-| 编辑手感 | 要点 Enter 拆条 / Shift+Enter 换行 / 多行粘贴自动拆条 / 空行退格删条；照片本地上传（`/api/v1/uploads/photo`，PDF 导出自动转 file:// 绝对路径）；顶栏诊断分数实时徽标 |
+| 编辑手感 | 要点 Enter 拆条 / Shift+Enter 换行 / 多行粘贴自动拆条 / 空行退格删条；照片本地上传（`/api/v1/uploads/photo`，PDF 导出自动转 file:// 绝对路径）；顶栏诊断分数实时徽标；表单区块折叠（localStorage 记忆）+ 表单→预览区块滚动联动 |
+| 文字校对 | 诊断追加 `typos`（不计分）：错别字词典 / 重复字词 / 连续标点 / 多余空格，带路径定位；诊断面板单列展示 |
 
 ### 4.2 ⚠️ 待办 / 风险点（**必读**）
 

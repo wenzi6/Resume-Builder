@@ -309,6 +309,105 @@ def _check_structure(content: dict, template_id: Any) -> tuple[int, list[dict]]:
     return _deduct(100, issues), issues
 
 
+# ---------------------------------------------------------------- 文字校对
+
+
+# 常见错别字（错 → 对），只收录低歧义、高频的
+_COMMON_TYPOS = {
+    "按装": "安装", "按排": "安排", "以经": "已经", "在次": "再次",
+    "尽然": "竟然", "竟争": "竞争", "部暑": "部署", "做为": "作为",
+    "帐号": "账号", "帐户": "账户", "成份": "成分", "分岐": "分歧",
+    "其它": "其他",
+}
+
+# 正常的叠词，不当作重复字误报
+_DOUBLE_CHAR_WHITELIST = set("""
+人人 天天 年年 月月 岁岁 刚刚 常常 渐渐 慢慢 好好 多多 看看 想想 说说 试试 走走
+个个 家家 处处 时时 层层 步步 一一 万万 统统 通通 纷纷 匆匆 悄悄 偷偷 默默
+屡屡 频频 事事 件件 条条 种种 样样 双双 遥遥 徐徐 缓缓 轻轻 紧紧 深深 短短
+长长 高高 大大 小小 少少 真真 切切 满满 空空 白白 红红 黑黑 早早 久久 种种
+""".split())
+
+_WORD_REPEAT_RE = re.compile(r"([\u4e00-\u9fa5]{2,4})\1")
+_DOUBLE_CHAR_RE = re.compile(r"([\u4e00-\u9fa5])\1")
+_DOUBLE_PUNCT_RE = re.compile(r"([，。；、])\1")
+_MULTI_SPACE_RE = re.compile(r" {2,}|　{2,}")
+_SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+[，。；、,.;]")
+
+
+def _iter_texts(content: dict):
+    """遍历可校对文本：(路径, 文本, 是否长文本)。"""
+    profile = content.get("profile") or {}
+    for k in ("name", "title", "summary"):
+        v = str(profile.get(k) or "").strip()
+        if v:
+            yield f"content.profile.{k}", v, k == "summary"
+    for sec in ("workExperiences", "projects"):
+        for i, e in enumerate(content.get(sec) or []):
+            if not isinstance(e, dict):
+                continue
+            for f in ("descriptions", "achievements"):
+                vals = e.get(f)
+                if not isinstance(vals, list):
+                    continue
+                for j, v in enumerate(vals):
+                    if isinstance(v, str) and v.strip():
+                        yield f"content.{sec}.{i}.{f}.{j}", v.strip(), True
+            for f in ("company", "jobTitle", "project"):
+                v = str(e.get(f) or "").strip()
+                if v:
+                    yield f"content.{sec}.{i}.{f}", v, False
+    for i, e in enumerate(content.get("educations") or []):
+        if not isinstance(e, dict):
+            continue
+        for j, v in enumerate(e.get("descriptions") or []):
+            if isinstance(v, str) and v.strip():
+                yield f"content.educations.{i}.descriptions.{j}", v.strip(), True
+    for sec in ("skills", "selfEvaluation", "custom"):
+        for j, v in enumerate((content.get(sec) or {}).get("descriptions") or []):
+            if isinstance(v, str) and v.strip():
+                yield f"content.{sec}.descriptions.{j}", v.strip(), True
+
+
+def _check_typos(content: dict) -> list[dict]:
+    """文字校对：错别字词典 / 重复字词 / 连续标点 / 多余空格。
+
+    这些是「建议」而非结构错误，不计入评分维度，单独返回。
+    """
+    issues: list[dict] = []
+    for path, text, long_text in _iter_texts(content):
+        for wrong, right in _COMMON_TYPOS.items():
+            if wrong in text:
+                issues.append(_issue("warning", f"疑似错别字「{wrong}」",
+                                     f"建议改为「{right}」", path))
+        for m in _WORD_REPEAT_RE.finditer(text):
+            issues.append(_issue("warning", f"重复词「{m.group(0)}」",
+                                 "删掉重复的一半", path))
+        if long_text:
+            for m in _DOUBLE_CHAR_RE.finditer(text):
+                rep = m.group(0)
+                if rep in _DOUBLE_CHAR_WHITELIST:
+                    continue
+                issues.append(_issue("info", f"连续重复字「{rep}」",
+                                     "确认是否多打了一个字", path))
+        for m in _DOUBLE_PUNCT_RE.finditer(text):
+            issues.append(_issue("info", f"连续标点「{m.group(0)}」",
+                                 "删掉多余的一个", path))
+        if _MULTI_SPACE_RE.search(text) or _SPACE_BEFORE_PUNCT_RE.search(text):
+            issues.append(_issue("info", "有多余空格（含标点前空格）",
+                                 "用单空格或无空格", path))
+
+    seen = set()
+    out = []
+    for it in issues:
+        key = (it["path"], it["message"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(it)
+    return out[:30]
+
+
 # ---------------------------------------------------------------- 汇总
 
 
@@ -344,6 +443,7 @@ def diagnose(document: dict[str, Any]) -> dict[str, Any]:
     quantify_score, quantify_issues, quantify_stats = _check_quantify(content)
     quality_score, quality_issues, quality_stats = _check_quality(content)
     structure_score, structure_issues = _check_structure(content, template_id)
+    typos = _check_typos(content)
 
     raw = {
         "basic": (basic_score, basic_issues),
@@ -371,6 +471,7 @@ def diagnose(document: dict[str, Any]) -> dict[str, Any]:
         "grade": grade,
         "summary": summary,
         "dimensions": dimensions,
+        "typos": typos,
         "stats": {
             "bullets": quantify_stats["bullets"],
             "quantified": quantify_stats["quantified"],
@@ -378,5 +479,6 @@ def diagnose(document: dict[str, Any]) -> dict[str, Any]:
             "weakStart": quality_stats["weakStart"],
             "longBullets": quality_stats["longBullets"],
             "issueCount": sum(len(it["issues"]) for it in dimensions),
+            "typoCount": len(typos),
         },
     }

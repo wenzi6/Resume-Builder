@@ -393,6 +393,13 @@ function renderSectionForm(section) {
   sec.dataset.section = section.key;
 
   const head = el("header");
+  // 折叠开关：点击标题前的小箭头收起/展开本区块（状态记在 localStorage）
+  const FOLD_KEY = "rs.fold.";
+  const folded = localStorage.getItem(FOLD_KEY + section.key) === "1";
+  const fold = el("button", "sec-fold" + (folded ? " closed" : ""), "▾");
+  fold.type = "button";
+  fold.title = folded ? "展开本区块" : "收起本区块";
+  head.appendChild(fold);
   const icon = el("span", "form-sec-icon");
   icon.innerHTML = iconFor(section);
   head.appendChild(icon);
@@ -437,6 +444,14 @@ function renderSectionForm(section) {
   sec.appendChild(head);
 
   const body = el("div", "form-sec-body");
+  body.hidden = folded;
+  fold.addEventListener("click", (e) => {
+    e.stopPropagation();
+    body.hidden = !body.hidden;
+    fold.classList.toggle("closed", body.hidden);
+    fold.title = body.hidden ? "展开本区块" : "收起本区块";
+    localStorage.setItem(FOLD_KEY + section.key, body.hidden ? "1" : "0");
+  });
   sec.appendChild(body);
 
   if (section.visible === false) {

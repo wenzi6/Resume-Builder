@@ -113,3 +113,42 @@ def test_diagnose_api_endpoint(client):
 def test_diagnose_api_rejects_empty(client):
     r = client.post("/api/v1/diagnose", json={})
     assert r.status_code == 400
+
+
+def test_typos_repeated_word_and_char():
+    doc = _doc(workExperiences=[{
+        "company": "A", "jobTitle": "工程师", "date": "2022-01~2023-01",
+        "descriptions": ["负责负责用户增长策略。", "我们们一起完成了任务。", "刚刚上线了新版本。"],
+    }])
+    result = diag.diagnose(doc)
+    msgs = [t["message"] for t in result["typos"]]
+    assert any("重复词「负责负责」" in m for m in msgs)
+    assert any("重复字「们们」" in m for m in msgs)
+    assert not any("刚刚" in m for m in msgs)  # 正常叠词不误报
+
+
+def test_typos_common_dict_and_punctuation():
+    doc = _doc(profile={
+        "name": "张三", "title": "运维工程师", "phone": "13800000000",
+        "email": "a@b.com", "summary": "按装部署经验，，熟悉 Linux。",
+    })
+    result = diag.diagnose(doc)
+    typos = result["typos"]
+    assert any(t["message"].endswith("「按装」") and "安装" in t["hint"] for t in typos)
+    assert any("连续标点「，，」" in t["message"] for t in typos)
+    assert all(t["path"].startswith("content.") for t in typos)
+
+
+def test_typos_clean_sample():
+    assert diag.diagnose(sample_general())["typos"] == []
+
+
+def test_diagnose_api_includes_typos(client):
+    doc = sample_general()
+    doc["content"]["profile"]["summary"] = "按装部署经验。"
+    r = client.post("/api/v1/diagnose", json={"document": doc})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert isinstance(data.get("typos"), list)
+    assert any("按装" in t["message"] for t in data["typos"])
+    assert data["stats"]["typoCount"] == len(data["typos"])

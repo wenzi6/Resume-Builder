@@ -1346,3 +1346,14 @@ input[type="range"]::-moz-range-thumb {
 .btn-diag[data-level="warn"] { color: var(--warn); }
 .btn-diag[data-level="bad"] { color: var(--danger); }
 .btn-diag[data-level="ok"] { color: var(--accent); }
+
+/* 区块折叠箭头 */
+.sec-fold {
+  width: 20px; height: 20px; flex: none;
+  display: grid; place-items: center;
+  border: none; background: none; border-radius: 4px;
+  color: var(--muted); font-size: 11px; cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.sec-fold:hover { background: var(--border); color: var(--text); }
+.sec-fold.closed { transform: rotate(-90deg); }

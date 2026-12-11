@@ -23,6 +23,7 @@ import { renderDesignPanel, syncDesignValues } from "./components/designPanel.js
 import {
   doRenderPreview,
   bindPreviewFrame,
+  bindFormPreviewSync,
   bindZoomButtons,
   bindPreviewActions,
   refreshPageInfo,
@@ -54,6 +55,7 @@ async function boot() {
   bindImportDialog();
   bindPaginationControls();
   bindPreviewFrame();
+  bindFormPreviewSync();
   bindZoomButtons();
   bindPreviewActions();
   bindTopbar();

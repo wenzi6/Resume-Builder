@@ -131,3 +131,60 @@ export function bindPreviewActions() {
     refreshPageInfo();
   });
 }
+
+
+/* ---------------- 表单 → 预览滚动联动 ---------------- */
+
+/**
+ * 聚焦表单字段时，把预览里对应区块滚到视野内并短暂描边。
+ * 只在模板预览视图生效；同一区块内切换字段不重复滚动。
+ */
+export function bindFormPreviewSync() {
+  const formArea = document.getElementById("formArea");
+  if (!formArea) return;
+  let lastKey = "";
+  formArea.addEventListener("focusin", (e) => {
+    if (store.state.viewMode === "source") return;
+    const target = e.target.closest("[data-path], [data-section]");
+    if (!target) return;
+    const path = target.dataset.path || "";
+    const m = path.match(/^content\.([^.]+)\./);
+    const key = m ? m[1] : (target.dataset.section || "");
+    if (!key || key === lastKey) return;
+    lastKey = key;
+    scrollPreviewToSection(key);
+  });
+}
+
+let syncTimer = null;
+
+function scrollPreviewToSection(key) {
+  clearTimeout(syncTimer);
+  // 预览是异步重渲染的：稍等一拍再定位
+  syncTimer = setTimeout(() => {
+    const f = frame();
+    const scroll = document.getElementById("previewScroll");
+    const stage = document.getElementById("previewStage");
+    if (!f || !scroll || !stage || scroll.offsetParent === null) return;
+    let doc;
+    try {
+      doc = f.contentDocument;
+    } catch {
+      return;
+    }
+    const el = doc?.querySelector(`.rsec[data-section="${CSS.escape(key)}"]`);
+    if (!el) return;
+    const z = store.state.zoom || 1;
+    const scrollRect = scroll.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const top = (stageRect.top - scrollRect.top) + scroll.scrollTop + elRect.top * z - 16;
+    scroll.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    el.style.outline = "2px solid rgba(15,118,111,.5)";
+    el.style.outlineOffset = "3px";
+    setTimeout(() => {
+      el.style.outline = "";
+      el.style.outlineOffset = "";
+    }, 1100);
+  }, 120);
+}

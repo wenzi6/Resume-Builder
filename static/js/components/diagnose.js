@@ -48,9 +48,12 @@ async function refreshBadge() {
     const btn = document.getElementById("btnDiagnose");
     if (!btn) return;
     const score = Math.max(0, Math.min(100, Number(data.score) || 0));
+    const typoCount = Array.isArray(data.typos) ? data.typos.length : 0;
     btn.textContent = `🩺 ${score}`;
     btn.dataset.level = score < 60 ? "bad" : score < 75 ? "warn" : "ok";
-    btn.title = `简历诊断：${score} 分（${data.grade}）· ${data.stats?.issueCount || 0} 个问题 — 点击查看详情`;
+    btn.title = `简历诊断：${score} 分（${data.grade}）· ${data.stats?.issueCount || 0} 个问题`
+      + (typoCount ? ` · ${typoCount} 处文字建议` : "")
+      + " — 点击查看详情";
   } catch {
     /* 徽标失败保持原样，不影响编辑 */
   } finally {
@@ -111,9 +114,11 @@ function renderResult(data) {
   const scoreEl = document.getElementById("diagScore");
   if (scoreEl) scoreEl.textContent = String(score);
   const stats = data.stats || {};
+  const typoCount = Array.isArray(data.typos) ? data.typos.length : 0;
   const gradeEl = document.getElementById("diagGrade");
   if (gradeEl) {
-    gradeEl.textContent = `${data.grade || ""} · ${stats.issueCount || 0} 个问题`;
+    gradeEl.textContent = `${data.grade || ""} · ${stats.issueCount || 0} 个问题`
+      + (typoCount ? ` · ${typoCount} 处文字建议` : "");
   }
   const summaryEl = document.getElementById("diagSummary");
   if (summaryEl) summaryEl.textContent = data.summary || "";
@@ -124,6 +129,7 @@ function renderResult(data) {
   for (const dim of data.dimensions || []) {
     wrap.appendChild(renderDimension(dim));
   }
+  wrap.appendChild(renderTypos(data.typos));
 }
 
 function renderDimension(dim) {
@@ -149,21 +155,44 @@ function renderDimension(dim) {
     return box;
   }
   const ul = el("ul", "diag-issues");
-  for (const it of issues) {
-    const li = el("li", "diag-issue");
-    li.appendChild(el("span", "lv", LEVEL_ICON[it.level] || "•"));
-    const msg = el("div", "msg");
-    msg.appendChild(document.createTextNode(String(it.message || "")));
-    if (it.hint) msg.appendChild(el("span", "hint", String(it.hint)));
-    li.appendChild(msg);
-    if (it.path) {
-      const btn = el("button", "btn btn-sm btn-ghost diag-locate", "定位");
-      btn.type = "button";
-      btn.setAttribute("data-locate", String(it.path));
-      li.appendChild(btn);
-    }
-    ul.appendChild(li);
+  for (const it of issues) appendIssue(ul, it);
+  box.appendChild(ul);
+  return box;
+}
+
+/** 单条问题（维度问题与文字校对共用）。 */
+function appendIssue(ul, it) {
+  const li = el("li", "diag-issue");
+  li.appendChild(el("span", "lv", LEVEL_ICON[it.level] || "•"));
+  const msg = el("div", "msg");
+  msg.appendChild(document.createTextNode(String(it.message || "")));
+  if (it.hint) msg.appendChild(el("span", "hint", String(it.hint)));
+  li.appendChild(msg);
+  if (it.path) {
+    const btn = el("button", "btn btn-sm btn-ghost diag-locate", "定位");
+    btn.type = "button";
+    btn.setAttribute("data-locate", String(it.path));
+    li.appendChild(btn);
   }
+  ul.appendChild(li);
+}
+
+/** 文字校对区块（不计入评分，单列展示）。 */
+function renderTypos(typos) {
+  const list = Array.isArray(typos) ? typos : [];
+  const box = el("div", "diag-dim diag-typos");
+  const head = el("div", "diag-dim-head");
+  const name = el("div", "diag-dim-name", "文字校对");
+  if (list.length) name.appendChild(el("span", "diag-weight", `${list.length} 处建议`));
+  head.appendChild(name);
+  head.appendChild(el("div", "diag-dim-score", list.length ? "待确认" : "通过"));
+  box.appendChild(head);
+  if (!list.length) {
+    box.appendChild(el("div", "diag-empty", "✓ 未发现明显错别字"));
+    return box;
+  }
+  const ul = el("ul", "diag-issues");
+  for (const it of list) appendIssue(ul, it);
   box.appendChild(ul);
   return box;
 }
