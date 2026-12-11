@@ -8,7 +8,7 @@
  */
 
 import { store, contentUtil } from "../store.js";
-import { api } from "../api.js";
+import { postForm } from "../api.js";
 import { toastError, toastSuccess } from "./toast.js";
 import { openPolish, openBatchPolish } from "./aiPanel.js";
 
@@ -179,7 +179,7 @@ function renderPhotoField(field, value, path) {
     upload.disabled = true;
     upload.textContent = "上传中…";
     try {
-      const data = await api.postForm("/api/v1/uploads/photo", fd);
+      const data = await postForm("/api/v1/uploads/photo", fd);
       input.value = data.url || "";
       commit();
       toastSuccess("照片已上传；到「设计 → 显示照片」打开开关即可显示");
