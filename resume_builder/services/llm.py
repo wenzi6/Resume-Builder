@@ -900,3 +900,89 @@ def tailor_to_jd(document: dict, jd: str) -> dict:
             })
     missing = [str(m)[:40] for m in (data.get("missing") or []) if isinstance(m, (str, int))][:15]
     return {"rewrites": clean, "missing": missing, "summary": str(data.get("summary") or "")[:300]}
+
+
+# ---------------------------------------------------------------- 能力 6：求职信
+
+
+_STYLE_HINTS = {
+    "formal": "正式稳重（措辞得体、不夸张，适合国企/金融/传统行业）",
+    "positive": "积极主动（体现热情与自驱力，适合互联网/创业公司）",
+    "concise": "简洁干练（开门见山、少形容词，适合技术岗）",
+}
+_LENGTH_HINTS = {"short": "约 300 字", "medium": "约 450 字", "long": "约 650 字"}
+
+
+def cover_letter(document: dict, options: dict | None = None) -> dict:
+    """按简历 + 目标岗位（+ 可选 JD）生成求职信正文。
+
+    只使用简历里已有的事实；不编造经历或数据。中文输出，纯正文
+    （无标题/无 markdown），便于用户直接复制或导出 Word。
+    """
+    options = options or {}
+    doc = normalize_document(document)
+    content = doc.get("content") or {}
+    profile = content.get("profile") or {}
+
+    company = str(options.get("company") or "").strip()[:60]
+    job_title = str(options.get("jobTitle") or profile.get("title") or "").strip()[:60]
+    jd = str(options.get("jd") or "").strip()[:3000]
+    style = options.get("style")
+    if style not in _STYLE_HINTS:
+        style = "formal"
+    length = options.get("length")
+    if length not in _LENGTH_HINTS:
+        length = "medium"
+
+    # 只发必要字段，减少 token 与隐私暴露
+    slim = {
+        "profile": {k: profile.get(k) for k in ("name", "title", "summary") if profile.get(k)},
+        "workExperiences": [
+            {
+                "company": e.get("company"), "jobTitle": e.get("jobTitle"),
+                "date": e.get("date"),
+                "descriptions": [str(x)[:160] for x in (e.get("descriptions") or [])[:5]],
+                "achievements": [str(x)[:160] for x in (e.get("achievements") or [])[:3]],
+            }
+            for e in (content.get("workExperiences") or [])[:4] if isinstance(e, dict)
+        ],
+        "projects": [
+            {
+                "project": e.get("project"), "jobTitle": e.get("jobTitle"),
+                "descriptions": [str(x)[:160] for x in (e.get("descriptions") or [])[:4]],
+            }
+            for e in (content.get("projects") or [])[:3] if isinstance(e, dict)
+        ],
+        "educations": [
+            {"school": e.get("school"), "degree": e.get("degree"), "date": e.get("date")}
+            for e in (content.get("educations") or [])[:3] if isinstance(e, dict)
+        ],
+        "skills": [str(x)[:120] for x in ((content.get("skills") or {}).get("descriptions") or [])[:10]],
+    }
+
+    system = (
+        "你是资深求职顾问，为候选人撰写中文求职信。铁律："
+        "① 只能使用简历中已有的事实，严禁编造经历、公司、项目或数据；"
+        "② 如果 JD 提到简历没有的能力，只能表达学习意愿，不能声称具备；"
+        f"③ 语气：{_STYLE_HINTS[style]}；长度：{_LENGTH_HINTS[length]}；"
+        "④ 结构：称谓 → 开篇点明应聘岗位 → 2-3 段用简历事实论证匹配度（呼应 JD 关键词）"
+        " → 结尾表达面试意愿并致谢、留联系方式；"
+        "⑤ 只输出求职信正文，不要标题、不要 markdown、不要任何解释。"
+    )
+    user = f"目标岗位：{job_title or '（未填写）'}\n公司：{company or '（未指定）'}\n"
+    if jd:
+        user += f"\n招聘 JD：\n{jd}\n"
+    user += "\n我的简历：\n" + json.dumps(slim, ensure_ascii=False)
+
+    text = chat(
+        [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        temperature=0.65,
+        max_tokens=1400,
+    ).strip()
+    if not text:
+        raise RuntimeError("AI 未返回求职信内容，请重试")
+    return {
+        "text": text,
+        "meta": {"company": company, "jobTitle": job_title,
+                 "style": style, "length": length},
+    }

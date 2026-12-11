@@ -300,3 +300,20 @@ def llm_stream():
                 return
 
     return Response(stream_with_context(generate()), mimetype="text/event-stream")
+
+
+@bp.post("/cover-letter")
+def cover_letter_ep():
+    """生成求职信。body: {document, options: {company, jobTitle, jd, style, length}}"""
+    body = _body()
+    document = body.get("document")
+    if not isinstance(document, dict):
+        return jsonify({"error": "请提供简历文档（document）"}), 400
+    options = body.get("options")
+    try:
+        result = llm.cover_letter(document, options if isinstance(options, dict) else {})
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 502
+    return jsonify(result)

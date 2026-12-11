@@ -17,6 +17,11 @@
                placeholder="简历名称（如：高级前端工程师-张三）" aria-label="简历名称">
         <span class="save-status" id="saveStatus" aria-live="polite"></span>
       </div>
+      <span class="topbar-sep"></span>
+      <button class="btn btn-ghost btn-sm" type="button" id="btnDiagnose"
+              title="简历诊断：本地体检评分 + 问题定位（不联网）">🩺 诊断</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="btnCover"
+              title="按这份简历和 JD 生成求职信，可导出 Word">✉ 求职信</button>
     </div>
 
     <div class="topbar-group topbar-center">
@@ -253,6 +258,90 @@
 </div>
 
 <!-- ============ AI 助手面板 ============ -->
+<!-- ============ 简历诊断 ============ -->
+<div class="overlay" id="diagOverlay" hidden>
+  <section class="dialog dialog-diag" role="dialog" aria-modal="true" aria-labelledby="diagTitle">
+    <header class="dialog-head">
+      <strong id="diagTitle">🩺 简历诊断</strong>
+      <div class="dialog-head-actions">
+        <button class="btn btn-sm btn-ghost" type="button" id="btnDiagRerun">重新检测</button>
+        <button class="icon-btn" type="button" id="btnCloseDiag" aria-label="关闭">✕</button>
+      </div>
+    </header>
+    <div class="diag-body">
+      <div class="diag-score-row">
+        <div class="diag-ring" id="diagRing" style="--pct: 0"><span id="diagScore">--</span><small>/100</small></div>
+        <div class="diag-summary">
+          <div class="diag-grade" id="diagGrade">检测中…</div>
+          <p class="diag-text" id="diagSummary"></p>
+          <p class="diag-note">纯本地规则检测，不联网、不调用 AI；点问题右侧「定位」可直接跳到对应字段</p>
+        </div>
+      </div>
+      <div id="diagDims" class="diag-dims"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ AI 求职信 ============ -->
+<div class="overlay" id="coverOverlay" hidden>
+  <section class="dialog dialog-cover" role="dialog" aria-modal="true" aria-labelledby="coverTitle">
+    <header class="dialog-head">
+      <strong id="coverTitle">✉ 求职信</strong>
+      <div class="dialog-head-actions">
+        <button class="icon-btn" type="button" id="btnCloseCover" aria-label="关闭">✕</button>
+      </div>
+    </header>
+    <div class="cover-body">
+      <p class="diag-note" style="margin-top:0">AI 根据你简历里已有的事实撰写，不会编造经历；生成后可手动修改再导出。</p>
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="coverCompany">公司名称</label>
+          <input class="field-input" type="text" id="coverCompany" placeholder="如：字节跳动">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="coverJob">目标岗位</label>
+          <input class="field-input" type="text" id="coverJob" placeholder="默认用简历里的求职意向">
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="coverJd">招聘 JD（可选，粘贴后针对性更强）</label>
+        <textarea class="field-input" id="coverJd" rows="3" placeholder="把招聘要求粘贴到这里…"></textarea>
+      </div>
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label" for="coverStyle">语气</label>
+          <select class="field-input" id="coverStyle">
+            <option value="formal">正式稳重</option>
+            <option value="positive">积极主动</option>
+            <option value="concise">简洁干练</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="coverLength">篇幅</label>
+          <select class="field-input" id="coverLength">
+            <option value="short">约 300 字</option>
+            <option value="medium" selected>约 450 字</option>
+            <option value="long">约 650 字</option>
+          </select>
+        </div>
+      </div>
+      <div class="cover-actions">
+        <button class="btn btn-primary" type="button" id="btnCoverGenerate">生成求职信</button>
+        <span class="diag-note" id="coverHint">使用「AI 设置」里配置的模型</span>
+      </div>
+      <div class="field-group" id="coverResultWrap" hidden>
+        <label class="field-label" for="coverResult">求职信（可编辑）</label>
+        <textarea class="field-input" id="coverResult" rows="14"></textarea>
+        <div class="cover-actions">
+          <button class="btn btn-sm" type="button" id="btnCoverCopy">复制全文</button>
+          <button class="btn btn-sm" type="button" id="btnCoverDocx">下载 Word</button>
+          <button class="btn btn-sm" type="button" id="btnCoverTxt">下载 TXT</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
 <div class="overlay" id="aiOverlay" hidden>
   <section class="dialog dialog-ai" id="aiDialog" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
     <header class="dialog-head">

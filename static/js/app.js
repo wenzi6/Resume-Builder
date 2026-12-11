@@ -32,6 +32,8 @@ import {
 import { bindPaginationControls, exitPaginationMode } from "./components/pagination.js";
 import { openJsonEditor, closeJsonEditor, applyJson, bindImportDialog, renderAll } from "./components/jsonEditor.js";
 import { bindAiPanel } from "./components/aiPanel.js";
+import { bindDiagnose } from "./components/diagnose.js";
+import { bindCoverLetter } from "./components/coverLetter.js";
 import { initErrorReporter } from "./errorReporter.js";
 
 /* ================= 启动 ================= */
@@ -61,6 +63,8 @@ async function boot() {
   bindStoreEvents();
   bindViewToggle();
   bindAiPanel();
+  bindDiagnose();
+  bindCoverLetter();
   bindSectionDesign();
   bindLangToggle();
 

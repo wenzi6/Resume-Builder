@@ -13,7 +13,7 @@
 
 - **启动**：`PYTHONPATH=. python app.py` → http://localhost:5000（Windows 已验证，仅绑 127.0.0.1）
 - **技术栈**：Python + Flask + 原生 ES Modules 前端（**无构建步骤**）+ SQLite + Chromium（PDF 渲染）+ PyMuPDF（PDF 补丁）
-- **当前状态**：**完整产品水准**。pytest **306 passed / 1 skipped**；前端 13 文件语法检查通过；视觉基线齐备
+- **当前状态**：**完整产品水准**。pytest **332 passed / 1 skipped**；前端 13 文件语法检查通过；视觉基线齐备
 - **GitHub**：https://github.com/wenzi6/Resume-Builder（HTTPS + Git Credential Manager，push 不弹窗）
 
 **核心能力**：PDF 对照导入（原格式保留）+ **原格式实时预览**、6 套模板、AI 五项能力（用户自带 Key）、对话改简历、多配置管理、数据安全三件套、运行日志、一键清空。
@@ -96,6 +96,8 @@ output/                          临时产物（gitignored）
 | 运行日志 | 后端异常堆栈 + 前端 JS 错误 + API 5xx；「查看日志」对话框 |
 | 一键清空 | 简历列表（先自动备份）+ 备份列表 |
 | 多配置管理 | AI 配置多套命名、自动保存、切换/新建/删除 |
+| 简历诊断 | 纯本地五维评分（基本信息/时间线/量化/要点质量/结构）+ 问题定位跳转，`services/diagnose.py` |
+| AI 求职信 | 按简历 + JD 生成，可编辑、复制、导出 Word/TXT，`llm.cover_letter` + `export/cover-letter` |
 
 ### 4.2 ⚠️ 待办 / 风险点（**必读**）
 

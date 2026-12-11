@@ -1286,3 +1286,49 @@ input[type="range"]::-moz-range-thumb {
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ================= 简历诊断 ================= */
+.dialog-diag { width: min(760px, 94vw); }
+.diag-body { padding: 16px 20px 20px; max-height: 74vh; overflow: auto; }
+.diag-score-row { display: flex; gap: 18px; align-items: center; padding: 6px 2px 14px; }
+.diag-ring {
+  --pct: 0;
+  width: 96px; height: 96px; flex: none;
+  border-radius: 50%;
+  display: flex; align-items: baseline; justify-content: center;
+  background: conic-gradient(var(--accent) calc(var(--pct) * 1%), var(--panel-2) 0);
+  position: relative;
+}
+.diag-ring::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--panel); }
+.diag-ring span { position: relative; font-size: 30px; font-weight: 800; color: var(--accent); margin-top: 30px; }
+.diag-ring small { position: relative; font-size: 11px; color: var(--muted); margin-left: 2px; }
+.diag-grade { font-size: 20px; font-weight: 700; color: var(--text); }
+.diag-text { margin: 4px 0 6px; color: var(--text-2); font-size: 13px; }
+.diag-note { margin: 0; font-size: 12px; color: var(--faint); }
+.diag-dims { display: flex; flex-direction: column; gap: 14px; }
+.diag-dim { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); padding: 10px 12px; }
+.diag-dim-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.diag-dim-name { font-weight: 600; font-size: 13px; color: var(--text); }
+.diag-weight { font-weight: 400; font-size: 11px; color: var(--faint); margin-left: 6px; }
+.diag-dim-score { font-weight: 700; font-size: 13px; color: var(--accent); }
+.diag-bar { height: 6px; border-radius: 3px; background: var(--border); margin: 7px 0 4px; overflow: hidden; }
+.diag-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.diag-dim.is-low .diag-bar i { background: var(--warn); }
+.diag-dim.is-bad .diag-bar i { background: var(--danger); }
+.diag-dim.is-low .diag-dim-score { color: var(--warn); }
+.diag-dim.is-bad .diag-dim-score { color: var(--danger); }
+.diag-issues { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.diag-issue { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--text-2); }
+.diag-issue .lv { flex: none; width: 16px; text-align: center; }
+.diag-issue .msg { flex: 1; min-width: 0; }
+.diag-issue .hint { display: block; color: var(--faint); font-size: 11.5px; margin-top: 1px; }
+.diag-locate { flex: none; }
+.diag-empty { font-size: 12px; color: var(--ok); padding-top: 4px; }
+
+/* ================= 求职信 ================= */
+.dialog-cover { width: min(720px, 94vw); }
+.cover-body { padding: 16px 20px 20px; max-height: 76vh; overflow: auto; }
+.cover-actions { display: flex; gap: 10px; align-items: center; margin: 10px 0 12px; }
+.cover-body .field-row { display: flex; gap: 12px; }
+.cover-body .field-row .field-group { flex: 1; min-width: 0; }
+.cover-body textarea { resize: vertical; }

@@ -1051,3 +1051,65 @@ def test_fresh_boot_does_not_sweep_real_imports(tmp_path, monkeypatch):
     (fresh / "imports" / "orphan.pdf").write_bytes(b"%PDF-1.4")
     assert store.sweep_orphan_source_pdfs(max_age_s=0) == 0
     assert (fresh / "imports" / "orphan.pdf").is_file()
+
+
+# ---------------- 能力 6：求职信 ----------------
+
+def test_cover_letter_builds_prompt_and_returns_text(monkeypatch):
+    _configured()
+    calls = _mock_chat(monkeypatch, "尊敬的招聘负责人：\n\n您好！我应聘字节跳动的前端工程师岗位。")
+    result = llm.cover_letter(
+        sample_general(),
+        {"company": "字节跳动", "jobTitle": "前端工程师", "jd": "熟悉 React 与性能优化",
+         "style": "concise", "length": "short"},
+    )
+    assert result["text"].startswith("尊敬的招聘负责人")
+    assert result["meta"] == {"company": "字节跳动", "jobTitle": "前端工程师",
+                              "style": "concise", "length": "short"}
+    payload = calls[0]["payload"]
+    user_msg = payload["messages"][-1]["content"]
+    assert "字节跳动" in user_msg and "前端工程师" in user_msg
+    assert "React" in user_msg
+    system_msg = payload["messages"][0]["content"]
+    assert "不得编造" in system_msg or "严禁编造" in system_msg
+
+
+def test_cover_letter_rejects_empty_ai_reply(monkeypatch):
+    _configured()
+    _mock_chat(monkeypatch, "")
+    with pytest.raises(RuntimeError, match="空内容|未返回"):
+        llm.cover_letter(sample_general(), {})
+
+
+def test_cover_letter_api_endpoint(client, monkeypatch):
+    _configured()
+    _mock_chat(monkeypatch, "尊敬的招聘负责人：您好！")
+    r = client.post("/api/v1/llm/cover-letter", json={
+        "document": sample_general(),
+        "options": {"company": "某公司", "jobTitle": "前端工程师"},
+    })
+    assert r.status_code == 200
+    assert r.get_json()["text"].startswith("尊敬的")
+
+
+def test_cover_letter_api_requires_document(client):
+    r = client.post("/api/v1/llm/cover-letter", json={"options": {}})
+    assert r.status_code == 400
+
+
+def test_export_cover_letter_docx(client):
+    from docx import Document
+    import io
+
+    text = "尊敬的招聘负责人：\n\n您好！我应聘前端工程师岗位。\n\n此致\n敬礼\n\n张三"
+    r = client.post("/api/v1/export/cover-letter", json={"text": text, "title": "张三-求职信"})
+    assert r.status_code == 200
+    assert r.data[:2] == b"PK"
+    d = Document(io.BytesIO(r.data))
+    joined = "\n".join(p.text for p in d.paragraphs)
+    assert "尊敬的招聘负责人" in joined and "张三" in joined
+
+
+def test_export_cover_letter_rejects_empty(client):
+    r = client.post("/api/v1/export/cover-letter", json={"text": "  "})
+    assert r.status_code == 400

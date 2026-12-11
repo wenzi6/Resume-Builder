@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import urllib.parse
 
 from flask import Blueprint, jsonify, request, send_file
@@ -156,4 +157,27 @@ def export_html():
         io.BytesIO(data), as_attachment=True,
         download_name=f"{doc.get('title') or 'resume'}.html",
         mimetype="text/html",
+    )
+
+
+@bp.post("/export/cover-letter")
+def export_cover_letter():
+    """求职信导出 Word。body: {text, title?}"""
+    from ..exporters.docx import build_cover_letter_docx
+
+    body = request.get_json(silent=True) or {}
+    text = str(body.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "求职信内容为空"}), 400
+    if len(text) > 20000:
+        return jsonify({"error": "内容过长（上限 20000 字）"}), 400
+    title = re.sub(r"[\/:*?\"<>|]", "", str(body.get("title") or "求职信"))[:40] or "求职信"
+    try:
+        buf = build_cover_letter_docx(text)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": f"Word 生成失败：{e}"}), 500
+    return send_file(
+        buf, as_attachment=True,
+        download_name=f"{title}.docx",
+        mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )

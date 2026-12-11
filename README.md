@@ -22,6 +22,7 @@
   - [2.5 导入现有简历](#25-导入现有简历)
   - [2.6 导出](#26-导出)
   - [2.7 ✨ AI 助手](#27--ai-助手)
+  - [2.8 🩺 简历诊断与求职信](#28--简历诊断与求职信)
   - [2.8 多简历与数据安全](#28-多简历与数据安全)
 - [三、配置说明](#三配置说明)
 - [四、技术架构](#四技术架构)
@@ -192,6 +193,7 @@ python app.py
 | **JD 匹配** | **纯本地**、离线可用：匹配率 % + 缺失关键词 + 建议（不调用 AI） |
 | **对话** | **指挥 AI 改简历**：「把所有工作经历改成 IT 招聘方向」「把公司名改成字节跳动」→ 按真实字段清单生成方案，差异预览、逐条/全部应用、改完自动定位高亮、Ctrl+Z 可撤销 |
 | **字段级润色** | 表单里每个多行字段 / 列表行旁的 ✨ 按钮；区块头 ✨ 可**批量润色**整块 |
+| **求职信** | 按简历 + 目标公司/岗位（可选粘贴 JD）生成求职信，语气/篇幅可选，可编辑、复制、导出 Word / TXT（只使用简历里的事实，不编造） |
 
 AI 窗口**可拖拽缩放**（右下角把手，尺寸自动记忆），对话区输入框自适应高度。
 
@@ -207,7 +209,23 @@ AI 窗口**可拖拽缩放**（右下角把手，尺寸自动记忆），对话�
 
 **字段级「指哪里改哪里」**：表单每个字段旁的 ✨ 按钮打开润色窗，可在「我的修改要求」里填自定义指令（如「突出量化结果」「改成 IT 招聘方向」），留空则按 Google XYZ 公式自动润色；流式生成、可手动编辑后替换。
 
-### 2.8 多简历与数据安全
+### 2.8 🩺 简历诊断与求职信
+
+**简历诊断（纯本地，不联网）**：顶栏「🩺 诊断」——
+
+| 维度 | 检查内容 |
+|---|---|
+| 基本信息 | 姓名 / 求职意向 / 电话 / 邮箱是否齐全 |
+| 时间线 | 日期能否解析、起止倒挂、经历重叠、未来时间、超过 12 个月的空窗 |
+| 量化成果 | 带数字/百分比的要点占比（目标 ≥40%），没有「工作成果」分组会提示 |
+| 要点质量 | 空条目、过长要点、结尾多余标点、重复要点、「负责/协助」开头且无结果的比例 |
+| 结构完整 | 工作/项目/教育/技能是否齐全、「其他信息」里的页眉杂质、模板 ATS 友好度 |
+
+输出 0-100 分（优秀/良好/及格/待改进）+ 分维度条形图 + 逐条问题；带字段路径的问题可直接点「定位」跳到对应表单项。**全部规则本地计算，毫秒级、不消耗 AI 额度。**
+
+**AI 求职信**：顶栏「✉ 求职信」——填公司名称、目标岗位（默认用求职意向），可粘贴 JD；语气（正式稳重/积极主动/简洁干练）与篇幅（约 300/450/650 字）可选。生成结果可手动修改，支持复制全文、下载 Word / TXT。提示词强制「只使用简历里已有的事实」，JD 要求但简历没有的能力只会表达学习意愿。
+
+### 2.9 多简历与数据安全
 
 左栏「**简历**」页签：
 
@@ -329,7 +347,7 @@ Resume-Builder/
 └── tools/                     # 字体维护 / 预览图生成脚本
 ```
 
-### API 概览（56 个端点）
+### API 概览（59 个端点）
 
 | 分组 | 端点 |
 |---|---|
@@ -337,9 +355,9 @@ Resume-Builder/
 | 文档 | `GET/POST /api/v1/documents`、`GET/PUT/DELETE /api/v1/documents/<id>`、`POST .../duplicate`、`POST .../from-sample/<n>` |
 | 版本 / 备份 | `GET .../versions`、`POST .../versions/<vid>/restore`、`GET/POST/DELETE /api/v1/backups` |
 | 渲染 / 分页 | `POST /api/v1/render`、`POST /api/v1/page-info`、`POST /api/v1/auto-pagebreaks`、`POST /api/v1/auto-fit` |
-| 导出 / 导入 | `POST /api/v1/export/{pdf,docx,json,html}`、`POST /api/v1/import/{json,pdf}`、`POST /api/v1/import-template`、`GET/POST /api/v1/documents/{export,import}-all` |
-| AI | `GET/PUT /api/v1/llm/config`、`POST /api/v1/llm/test`、`GET /api/v1/llm/models`、`POST /api/v1/llm/{polish,polish-batch,generate,suggest,tailor,chat,stream}` |
-| 本地分析 | `POST /api/v1/analyze`（JD 匹配，不调用 AI） |
+| 导出 / 导入 | `POST /api/v1/export/{pdf,docx,json,html,cover-letter}`、`POST /api/v1/import/{json,pdf}`、`POST /api/v1/import-template`、`GET/POST /api/v1/documents/{export,import}-all` |
+| AI | `GET/PUT /api/v1/llm/config`、`POST /api/v1/llm/test`、`GET /api/v1/llm/models`、`POST /api/v1/llm/{polish,polish-batch,generate,suggest,tailor,cover-letter,chat,stream}` |
+| 本地分析 | `POST /api/v1/analyze`（JD 匹配）、`POST /api/v1/diagnose`（简历诊断，均不调用 AI） |
 | 字体 | `GET/POST/DELETE /api/v1/fonts`、`POST /api/v1/fonts/upload` |
 
 ---

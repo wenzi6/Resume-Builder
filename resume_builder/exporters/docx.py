@@ -243,3 +243,40 @@ def build_docx(doc: dict[str, Any]) -> io.BytesIO:
     d.save(buf)
     buf.seek(0)
     return buf
+
+
+def build_cover_letter_docx(text: str, title: str = "求职信") -> io.BytesIO:
+    """把求职信纯文本排成一份 A4 Word（宋体 11pt，1.4 倍行距）。"""
+    from docx import Document
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt
+
+    content = (text or "").strip()
+    if not content:
+        raise ValueError("求职信内容为空")
+
+    FONT = "Noto Sans SC"
+    FONT_LATIN = "Calibri"
+
+    d = Document()
+    sec = d.sections[0]
+    sec.page_width = Cm(21.0)
+    sec.page_height = Cm(29.7)
+    sec.left_margin = sec.right_margin = Cm(2.5)
+    sec.top_margin = sec.bottom_margin = Cm(2.2)
+
+    normal = d.styles["Normal"]
+    normal.font.name = FONT_LATIN
+    normal.font.size = Pt(11)
+    normal._element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
+    pf = normal.paragraph_format
+    pf.line_spacing = 1.4
+    pf.space_after = Pt(8)
+
+    for line in content.splitlines():
+        d.add_paragraph(line.strip())
+
+    buf = io.BytesIO()
+    d.save(buf)
+    buf.seek(0)
+    return buf
