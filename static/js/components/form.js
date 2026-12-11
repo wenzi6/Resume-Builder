@@ -8,6 +8,7 @@
  */
 
 import { store, contentUtil } from "../store.js";
+import { api } from "../api.js";
 import { toastError, toastSuccess } from "./toast.js";
 import { openPolish, openBatchPolish } from "./aiPanel.js";
 
@@ -83,6 +84,10 @@ function hintOf(field) {
 
 /** 单值字段（text / date / textarea）。 */
 function renderScalarField(sectionKey, field, container, value, path) {
+  if (sectionKey === "profile" && field.key === "photo") {
+    container.appendChild(renderPhotoField(field, value, path));
+    return;
+  }
   const wrap = el("div", "field");
   wrap.appendChild(fieldLabel(field));
   let input;
@@ -122,6 +127,85 @@ function renderScalarField(sectionKey, field, container, value, path) {
   return wrap;
 }
 
+/** 照片字段：本地上传（或填链接）+ 缩略图预览。
+ *  上传存 data/uploads/，返回 /data/uploads/xxx；显示受「设计 → 显示照片」控制。
+ */
+function renderPhotoField(field, value, path) {
+  const wrap = el("div", "field");
+  wrap.appendChild(fieldLabel(field));
+
+  const row = el("div", "photo-row");
+  const input = el("input", "field-input");
+  input.type = "text";
+  input.value = value || "";
+  input.placeholder = "上传图片，或填 http(s) 图片链接";
+  input.dataset.path = path;
+
+  const upload = el("button", "btn btn-sm", "上传照片");
+  upload.type = "button";
+  const clear = el("button", "btn btn-sm btn-ghost", "清除");
+  clear.type = "button";
+  const file = document.createElement("input");
+  file.type = "file";
+  file.accept = "image/png,image/jpeg,image/webp";
+  file.hidden = true;
+
+  const thumb = el("img", "photo-thumb");
+  thumb.alt = "照片预览";
+  const syncThumb = () => {
+    const v = String(input.value || "").trim();
+    thumb.hidden = !v;
+    if (v) thumb.src = v;
+    else thumb.removeAttribute("src");
+  };
+  const commit = () => {
+    setByPath(store.doc, path, String(input.value || "").trim());
+    store.touch();
+    syncThumb();
+  };
+  input.addEventListener("input", commit);
+
+  upload.addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) {
+      toastError("图片不能超过 5MB");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("file", f);
+    const label = upload.textContent;
+    upload.disabled = true;
+    upload.textContent = "上传中…";
+    try {
+      const data = await api.postForm("/api/v1/uploads/photo", fd);
+      input.value = data.url || "";
+      commit();
+      toastSuccess("照片已上传；到「设计 → 显示照片」打开开关即可显示");
+    } catch (e) {
+      toastError(e.message || "上传失败");
+    } finally {
+      upload.disabled = false;
+      upload.textContent = label || "上传照片";
+      file.value = "";
+    }
+  });
+  clear.addEventListener("click", () => {
+    input.value = "";
+    commit();
+  });
+
+  row.append(input, upload, clear);
+  wrap.appendChild(row);
+  wrap.appendChild(file);
+  wrap.appendChild(el("p", "field-hint",
+    "PNG / JPG / WebP，≤5MB；显示开关在「设计 → 显示照片」"));
+  wrap.appendChild(thumb);
+  syncThumb();
+  return wrap;
+}
+
 /** 列表字段：每行一条，可增删、上下移。 */
 function renderListField(sectionKey, field, container, items, basePath, opts = {}) {
   const wrap = el("div", "field");
@@ -132,7 +216,7 @@ function renderListField(sectionKey, field, container, items, basePath, opts = {
   const list = el("div", "list-editor");
   const rows = Array.isArray(items) ? items : [];
 
-  const renderRows = () => {
+  const renderRows = (focus) => {
     list.textContent = "";
     rows.forEach((val, i) => {
       const row = el("div", "list-row");
@@ -141,11 +225,50 @@ function renderListField(sectionKey, field, container, items, basePath, opts = {
       ta.value = val == null ? "" : String(val);
       ta.placeholder = opts.placeholder || "每行一条内容";
       ta.dataset.path = `${basePath}.${i}`;
+      ta.title = "Enter 新建一条 · Shift+Enter 换行 · 多行粘贴自动拆条";
       ta.addEventListener("input", () => {
         autoGrow(ta);
         rows[i] = ta.value;
         setByPath(store.doc, basePath, rows);
         store.touch();
+      });
+      // Enter：在光标处拆条（中文输入法组词期间不拦截）
+      ta.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          const pos = ta.selectionStart ?? ta.value.length;
+          rows[i] = ta.value.slice(0, pos);
+          rows.splice(i + 1, 0, ta.value.slice(pos));
+          setByPath(store.doc, basePath, rows);
+          store.touch();
+          renderRows({ index: i + 1, caret: 0 });
+          return;
+        }
+        // 空行退格：删除本行并回焦上一条末尾（至少保留一行）
+        if (e.key === "Backspace" && ta.value === "" && rows.length > 1
+            && (ta.selectionStart ?? 0) === 0 && (ta.selectionEnd ?? 0) === 0) {
+          e.preventDefault();
+          rows.splice(i, 1);
+          setByPath(store.doc, basePath, rows);
+          store.touch();
+          renderRows({ index: Math.max(0, i - 1), caret: "end" });
+        }
+      });
+      // 多行粘贴：每条非空行拆成独立要点
+      ta.addEventListener("paste", (e) => {
+        const text = e.clipboardData?.getData("text") || "";
+        if (!/[\r\n]/.test(text)) return;
+        const lines = text.replace(/\r/g, "").split("\n").map((s) => s.trim()).filter(Boolean);
+        if (!lines.length) return;
+        e.preventDefault();
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? start;
+        const merged = [ta.value.slice(0, start) + lines[0], ...lines.slice(1)];
+        merged[merged.length - 1] += ta.value.slice(end);
+        rows.splice(i, 1, ...merged);
+        setByPath(store.doc, basePath, rows);
+        store.touch();
+        renderRows({ index: i + merged.length - 1, caret: "end" });
       });
       row.appendChild(ta);
 
@@ -203,6 +326,20 @@ function renderListField(sectionKey, field, container, items, basePath, opts = {
       list.appendChild(row);
       requestAnimationFrame(() => autoGrow(ta));
     });
+    // 结构变化后恢复焦点（新建/删行/粘贴拆条时调用）
+    if (focus) {
+      requestAnimationFrame(() => {
+        const tas = list.querySelectorAll("textarea");
+        const target = tas[focus.index];
+        if (!target) return;
+        target.focus();
+        const pos = focus.caret === "end"
+          ? target.value.length
+          : Math.max(0, Number(focus.caret) || 0);
+        target.setSelectionRange(pos, pos);
+        autoGrow(target);
+      });
+    }
   };
 
   renderRows();
@@ -213,9 +350,7 @@ function renderListField(sectionKey, field, container, items, basePath, opts = {
     rows.push("");
     setByPath(store.doc, basePath, rows);
     store.touch();
-    renderRows();
-    const tas = list.querySelectorAll("textarea");
-    tas[tas.length - 1]?.focus();
+    renderRows({ index: rows.length - 1, caret: "end" });
   });
   wrap.appendChild(list);
   wrap.appendChild(add);

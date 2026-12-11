@@ -4,7 +4,7 @@ from flask import Blueprint
 
 def register_blueprints(app) -> None:
     from . import (analyze, backups, diagnose, documents, export, fonts, imports, legacy, llm,
-                   logs, render, templates)
+                   logs, render, templates, uploads)
 
     app.register_blueprint(templates.bp)
     app.register_blueprint(documents.bp)
@@ -15,6 +15,7 @@ def register_blueprints(app) -> None:
     app.register_blueprint(llm.bp)
     app.register_blueprint(analyze.bp)
     app.register_blueprint(diagnose.bp)
+    app.register_blueprint(uploads.bp)
     app.register_blueprint(backups.bp)
     app.register_blueprint(logs.bp)
     app.register_blueprint(legacy.bp)

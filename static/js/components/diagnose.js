@@ -9,6 +9,8 @@ import { toastError } from "./toast.js";
 const LEVEL_ICON = { error: "❗", warning: "⚠️", info: "💡" };
 
 let busy = false;
+let badgeBusy = false;
+let badgeTimer = null;
 
 export function bindDiagnose() {
   const overlay = document.getElementById("diagOverlay");
@@ -25,6 +27,35 @@ export function bindDiagnose() {
     closeDiagnose();
     locateField(path);
   });
+
+  // 顶栏实时分数：文档切换立即刷新；编辑停下 1.8s 后静默重算
+  store.on("doc", () => scheduleBadge(400));
+  store.on("preview", () => scheduleBadge(1800));
+  scheduleBadge(600);
+}
+
+function scheduleBadge(delay) {
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(refreshBadge, delay);
+}
+
+/** 静默刷新顶栏「🩺 分数」徽标（失败不打扰用户）。 */
+async function refreshBadge() {
+  if (!store.doc || badgeBusy) return;
+  badgeBusy = true;
+  try {
+    const data = await api.postJson("/api/v1/diagnose", { document: store.doc });
+    const btn = document.getElementById("btnDiagnose");
+    if (!btn) return;
+    const score = Math.max(0, Math.min(100, Number(data.score) || 0));
+    btn.textContent = `🩺 ${score}`;
+    btn.dataset.level = score < 60 ? "bad" : score < 75 ? "warn" : "ok";
+    btn.title = `简历诊断：${score} 分（${data.grade}）· ${data.stats?.issueCount || 0} 个问题 — 点击查看详情`;
+  } catch {
+    /* 徽标失败保持原样，不影响编辑 */
+  } finally {
+    badgeBusy = false;
+  }
 }
 
 function openDiagnose() {

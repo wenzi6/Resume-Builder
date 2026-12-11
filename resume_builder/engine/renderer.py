@@ -8,7 +8,7 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from ..config import FONTS_DIR, TEMPLATES_DIR
+from ..config import DATA_DIR, FONTS_DIR, TEMPLATES_DIR
 from ..schema import DEFAULT_DESIGN, normalize_design, normalize_document
 from . import sections as sec_mod
 from . import tokens, typo
@@ -194,6 +194,12 @@ def render_html(doc: dict[str, Any], mode: str = "preview") -> str:
         profile=ctx["profile"],
         layout=template["layout"],
     )
+
+    # PDF 走 file:// 打开：站内照片（/data/...）需改写为绝对 file:// 路径，
+    # 否则导出 PDF 时头像丢失。http(s) 外链不受影响。
+    if mode == "pdf":
+        data_base = "file:///" + DATA_DIR.as_posix().lstrip("/")
+        inner = inner.replace('src="/data/', f'src="{data_base}/')
 
     css_file = TEMPLATES_DIR / template_id / "layout.css"
     template_css = css_file.read_text(encoding="utf-8") if css_file.exists() else ""

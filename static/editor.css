@@ -1332,3 +1332,17 @@ input[type="range"]::-moz-range-thumb {
 .cover-body .field-row { display: flex; gap: 12px; }
 .cover-body .field-row .field-group { flex: 1; min-width: 0; }
 .cover-body textarea { resize: vertical; }
+
+/* ================= 照片上传 ================= */
+.photo-row { display: flex; gap: 8px; align-items: center; }
+.photo-row .field-input { flex: 1; min-width: 0; }
+.photo-thumb {
+  width: 74px; height: 98px; object-fit: cover;
+  border: 1px solid var(--border); border-radius: 6px;
+  margin-top: 8px; background: var(--panel-2);
+}
+
+/* 诊断分数徽标（顶栏） */
+.btn-diag[data-level="warn"] { color: var(--warn); }
+.btn-diag[data-level="bad"] { color: var(--danger); }
+.btn-diag[data-level="ok"] { color: var(--accent); }
